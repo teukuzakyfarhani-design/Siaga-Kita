@@ -79,6 +79,11 @@ setelah migrasi sebelumnya. Migrasi ini menambahkan direktori posko, sinyal
 SOS, lokasi relawan privat, broadcast dalam radius 5 km, dan idempotensi untuk
 sinkronisasi laporan offline.
 
+Lalu jalankan
+[`supabase/migrations/202612140001_grant_report_submission_id.sql`](./supabase/migrations/202612140001_grant_report_submission_id.sql)
+di SQL Editor. Migrasi ini memberi hak `INSERT` terbatas pada kolom
+`client_submission_id` yang dibutuhkan saat mengirim laporan.
+
 Data posko/logistik harus dimasukkan dan diperbarui oleh petugas/admin melalui
 halaman Posko & logistik dan proses operasional yang dipercaya. Jangan
 memasukkan koordinat atau stok perkiraan sebagai data nyata. Stok yang kosong
