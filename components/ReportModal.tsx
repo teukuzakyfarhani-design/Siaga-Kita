@@ -36,6 +36,7 @@ interface ReportModalProps {
   acehDistricts: string[];
   busy: boolean;
   evidenceUploading: boolean;
+  error: string;
 }
 
 export default function ReportModal({
@@ -48,7 +49,8 @@ export default function ReportModal({
   reportTypes,
   acehDistricts,
   busy,
-  evidenceUploading
+  evidenceUploading,
+  error,
 }: ReportModalProps) {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [selectedType, setSelectedType] = useState<string>('');
@@ -87,6 +89,7 @@ export default function ReportModal({
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     onEvidenceChange(file ?? null);
     if (file) {
       if (previewImage) URL.revokeObjectURL(previewImage);
@@ -207,6 +210,11 @@ export default function ReportModal({
 
         {/* FORM BODY */}
         <div className="p-6 space-y-5">
+          {error && (
+            <p className="rounded-lg border border-rose-800/50 bg-rose-950/40 px-3 py-2 text-xs text-rose-200" role="alert">
+              {error}
+            </p>
+          )}
 
           {/* STEP 1: JENIS & WILAYAH */}
           {step === 1 && (

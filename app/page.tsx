@@ -451,9 +451,26 @@ export default function PilotPage() {
     const previousPath = evidencePath;
     setSelectedEvidence(file);
     setEvidencePath(null);
+    setEvidenceUploading(false);
+    setError("");
+    setNotice("");
     if (previousPath && supabase) {
-      await supabase.storage.from("report-evidence").remove([previousPath]);
+      try {
+        const removal = await supabase.storage.from("report-evidence").remove([previousPath]);
+        if (removal.error && requestId === evidenceUploadRequest.current) {
+          setError(`Foto sebelumnya gagal dibersihkan: ${removal.error.message}`);
+        }
+      } catch (removalError) {
+        if (requestId === evidenceUploadRequest.current) {
+          setError(
+            removalError instanceof Error
+              ? `Foto sebelumnya gagal dibersihkan: ${removalError.message}`
+              : "Foto sebelumnya gagal dibersihkan.",
+          );
+        }
+      }
     }
+    if (requestId !== evidenceUploadRequest.current) return;
     if (!file) return;
     if (
       !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
@@ -462,26 +479,41 @@ export default function PilotPage() {
       setError("Bukti harus berupa JPG, PNG, atau WebP dengan ukuran maksimal 5 MB.");
       return;
     }
-    if (!supabase || !session) return;
-
-    setEvidenceUploading(true);
-    setError("");
-    const extension = file.type === "image/jpeg" ? "jpg" : file.type.split("/")[1];
-    const nextPath = `${session.user.id}/${crypto.randomUUID()}.${extension}`;
-    const upload = await supabase.storage
-      .from("report-evidence")
-      .upload(nextPath, file, { contentType: file.type, upsert: false });
-    if (requestId !== evidenceUploadRequest.current) {
-      await supabase.storage.from("report-evidence").remove([nextPath]);
+    if (!supabase || !session) {
+      setError("Masuk kembali sebelum mengunggah foto bukti.");
       return;
     }
-    if (upload.error) {
-      setError(`Bukti foto gagal diunggah: ${upload.error.message}`);
-    } else {
-      setEvidencePath(nextPath);
-      setNotice("Foto berhasil diunggah. Anda dapat mengirim laporan.");
+
+    setEvidenceUploading(true);
+    const extension = file.type === "image/jpeg" ? "jpg" : file.type.split("/")[1];
+    const nextPath = `${session.user.id}/${crypto.randomUUID()}.${extension}`;
+    try {
+      const upload = await supabase.storage
+        .from("report-evidence")
+        .upload(nextPath, file, { contentType: file.type, upsert: false });
+      if (requestId !== evidenceUploadRequest.current) {
+        await supabase.storage.from("report-evidence").remove([nextPath]);
+        return;
+      }
+      if (upload.error) {
+        setError(`Bukti foto gagal diunggah: ${upload.error.message}`);
+      } else {
+        setEvidencePath(nextPath);
+        setNotice("Foto berhasil diunggah. Anda dapat mengirim laporan.");
+      }
+    } catch (uploadError) {
+      if (requestId === evidenceUploadRequest.current) {
+        setError(
+          uploadError instanceof Error
+            ? `Bukti foto gagal diunggah: ${uploadError.message}`
+            : "Bukti foto gagal diunggah. Periksa koneksi dan coba lagi.",
+        );
+      }
+    } finally {
+      if (requestId === evidenceUploadRequest.current) {
+        setEvidenceUploading(false);
+      }
     }
-    setEvidenceUploading(false);
   }
 
   async function submitReport(draft: {
@@ -581,12 +613,7 @@ export default function PilotPage() {
           await queueOfflineReport();
           return;
         }
-        let cleanupMessage = "";
-        if (evidencePath) {
-          const cleanup = await supabase.storage.from("report-evidence").remove([evidencePath]);
-          if (cleanup.error) cleanupMessage = ` Pembersihan file sementara juga gagal: ${cleanup.error.message}`;
-        }
-        setError(`Laporan gagal disimpan: ${insertResult.error.message}.${cleanupMessage}`);
+        setError(`Laporan gagal disimpan: ${insertResult.error.message}`);
         return;
       }
 
@@ -834,6 +861,7 @@ export default function PilotPage() {
         acehDistricts={acehDistricts}
         busy={busyReport === "new" || evidenceUploading}
         evidenceUploading={evidenceUploading}
+        error={error}
       />
     </main>
   );
